@@ -1,0 +1,163 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidEmotion(val) {
+      return val is string && val in ['HAPPY', 'SHOCKED', 'ANGRY', 'DEADPAN', 'CRYING', 'LAUGHING', 'SMUG', 'EXPLAINING'];
+    }
+
+    function isValidCamera(val) {
+      return val is string && val in ['WIDE', 'CLOSE_UP', 'DRAMATIC_ZOOM', 'SHAKE', 'PAN_LEFT', 'PAN_RIGHT'];
+    }
+
+    function isValidSfx(val) {
+      return val is string && val in ['NONE', 'VINE_BOOM', 'POP', 'DING', 'WHOOSH', 'BRUH', 'DRAMA_HIT', 'GASP'];
+    }
+
+    function isValidHairStyle(val) {
+      return val is string && val in ['SPIKY', 'CURLY', 'BUN', 'CAP', 'GLASSES_NERD', 'BALD_UNCLE', 'PONYTAIL'];
+    }
+
+    function isValidProject(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+        data.topic is string && data.topic.size() <= 300 &&
+        data.language is string && data.language in ['HINGLISH', 'HINDI', 'ENGLISH'] &&
+        data.aspectRatio is string && data.aspectRatio in ['LANDSCAPE_16_9', 'VERTICAL_9_16'] &&
+        data.defaultBgKey is string && data.defaultBgKey.size() <= 60 &&
+        data.sceneCount is int && data.sceneCount >= 0 && data.sceneCount <= 100 &&
+        data.totalDurationMs is int && data.totalDurationMs >= 0 && data.totalDurationMs <= 3600000 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidScene(data, userId, projectId) {
+      return data.userId is string && data.userId == userId &&
+        data.projectId is string && data.projectId == projectId &&
+        data.orderIndex is int && data.orderIndex >= 0 && data.orderIndex <= 200 &&
+        data.speakerName is string && data.speakerName.size() >= 1 && data.speakerName.size() <= 60 &&
+        data.characterId is string && data.characterId.size() <= 128 &&
+        data.dialogue is string && data.dialogue.size() >= 1 && data.dialogue.size() <= 1000 &&
+        isValidEmotion(data.emotion) &&
+        isValidCamera(data.cameraAction) &&
+        data.bgKey is string && data.bgKey.size() <= 60 &&
+        isValidSfx(data.sfxTag) &&
+        data.durationMs is int && data.durationMs >= 1000 && data.durationMs <= 30000 &&
+        (!('localVoicePath' in data) || data.localVoicePath == null || (data.localVoicePath is string && data.localVoicePath.size() <= 500)) &&
+        (!('localBgPath' in data) || data.localBgPath == null || (data.localBgPath is string && data.localBgPath.size() <= 500)) &&
+        (!('voiceName' in data) || data.voiceName == null || (data.voiceName is string && data.voiceName.size() <= 60)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidCharacter(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+        data.stylePrompt is string && data.stylePrompt.size() <= 500 &&
+        isValidEmotion(data.defaultEmotion) &&
+        data.hoodieColorHex is string && data.hoodieColorHex.size() <= 16 &&
+        data.skinColorHex is string && data.skinColorHex.size() <= 16 &&
+        isValidHairStyle(data.hairStyle) &&
+        data.voicePreset is string && data.voicePreset.size() <= 40 &&
+        (!('localImagePath' in data) || data.localImagePath == null || (data.localImagePath is string && data.localImagePath.size() <= 500)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // User-owned animation projects
+    match /users/{userId}/projects/{projectId} {
+      allow get: if isOwner(userId) && isValidId(projectId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(projectId) &&
+        incoming().keys().hasAll(['userId', 'title', 'topic', 'language', 'aspectRatio', 'defaultBgKey', 'sceneCount', 'totalDurationMs', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'title', 'topic', 'language', 'aspectRatio', 'defaultBgKey', 'sceneCount', 'totalDurationMs', 'createdAt', 'updatedAt']) &&
+        isValidProject(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(projectId) &&
+        isValidProject(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['title', 'topic', 'language', 'aspectRatio', 'defaultBgKey', 'sceneCount', 'totalDurationMs', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(projectId);
+
+      // Ordered scenes subcollection
+      match /scenes/{sceneId} {
+        allow get: if isOwner(userId) && isValidId(projectId) && isValidId(sceneId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(projectId) &&
+          isValidId(sceneId) &&
+          incoming().keys().hasAll(['userId', 'projectId', 'orderIndex', 'speakerName', 'characterId', 'dialogue', 'emotion', 'cameraAction', 'bgKey', 'sfxTag', 'durationMs', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'projectId', 'orderIndex', 'speakerName', 'characterId', 'dialogue', 'emotion', 'cameraAction', 'bgKey', 'sfxTag', 'durationMs', 'localVoicePath', 'localBgPath', 'voiceName', 'createdAt', 'updatedAt']) &&
+          isValidScene(incoming(), userId, projectId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(projectId) &&
+          isValidId(sceneId) &&
+          isValidScene(incoming(), userId, projectId) &&
+          incoming().userId == existing().userId &&
+          incoming().projectId == existing().projectId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['orderIndex', 'speakerName', 'characterId', 'dialogue', 'emotion', 'cameraAction', 'bgKey', 'sfxTag', 'durationMs', 'localVoicePath', 'localBgPath', 'voiceName', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(projectId) && isValidId(sceneId);
+      }
+    }
+
+    // User-owned reusable custom characters
+    match /users/{userId}/characters/{characterId} {
+      allow get: if isOwner(userId) && isValidId(characterId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+        isValidId(characterId) &&
+        incoming().keys().hasAll(['userId', 'name', 'stylePrompt', 'defaultEmotion', 'hoodieColorHex', 'skinColorHex', 'hairStyle', 'voicePreset', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'name', 'stylePrompt', 'defaultEmotion', 'hoodieColorHex', 'skinColorHex', 'hairStyle', 'voicePreset', 'localImagePath', 'createdAt', 'updatedAt']) &&
+        isValidCharacter(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(characterId) &&
+        isValidCharacter(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'stylePrompt', 'defaultEmotion', 'hoodieColorHex', 'skinColorHex', 'hairStyle', 'voicePreset', 'localImagePath', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(characterId);
+    }
+  }
+}

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<resources>
+    <string name="firestore_database_id" translatable="false">ai-studio-android-toonreel-74705751-b5db-4dc6-8006-7ec81035c3bf</string>
+    <string name="recaptcha_site_key" translatable="false">6LdUTk4uAAAAAP2UN-SZMJ8HfkgmKGkNY7_IbenI</string>
+</resources>

@@ -1,0 +1,6 @@
+{
+  "name": "ToonReel",
+  "description": "2D storytelling animation studio with AI-generated characters, scripts, and voiceovers.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,79 @@
+{
+  "entities": {
+    "Project": {
+      "title": "Project",
+      "description": "A 2D storytelling animation project containing scenes and style metadata.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated owner UID." },
+        "title": { "type": "string", "description": "Display title of the animation video." },
+        "topic": { "type": "string", "description": "Prompt or story premise used to generate the script." },
+        "language": { "type": "string", "enum": ["HINGLISH", "HINDI", "ENGLISH"], "description": "Script and voiceover language." },
+        "aspectRatio": { "type": "string", "enum": ["LANDSCAPE_16_9", "VERTICAL_9_16"], "description": "Export canvas aspect ratio." },
+        "defaultBgKey": { "type": "string", "description": "Default background preset key for scenes." },
+        "sceneCount": { "type": "integer", "description": "Cached number of scenes in the project." },
+        "totalDurationMs": { "type": "integer", "description": "Total project runtime in milliseconds." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "title", "topic", "language", "aspectRatio", "defaultBgKey", "sceneCount", "totalDurationMs", "createdAt", "updatedAt"]
+    },
+    "Scene": {
+      "title": "Scene",
+      "description": "A single storyboard beat with dialogue, speaker, emotion, camera action, SFX, and optional local media paths.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated owner UID." },
+        "projectId": { "type": "string", "description": "Parent project document ID." },
+        "orderIndex": { "type": "integer", "description": "Zero-based playback order." },
+        "speakerName": { "type": "string", "description": "Display name of the speaking character." },
+        "characterId": { "type": "string", "description": "Preset or custom character ID." },
+        "dialogue": { "type": "string", "description": "Spoken dialogue or narration line." },
+        "emotion": { "type": "string", "enum": ["HAPPY", "SHOCKED", "ANGRY", "DEADPAN", "CRYING", "LAUGHING", "SMUG", "EXPLAINING"], "description": "Character facial expression and animation mood." },
+        "cameraAction": { "type": "string", "enum": ["WIDE", "CLOSE_UP", "DRAMATIC_ZOOM", "SHAKE", "PAN_LEFT", "PAN_RIGHT"], "description": "Camera framing and motion preset." },
+        "bgKey": { "type": "string", "description": "Background scene preset key." },
+        "sfxTag": { "type": "string", "enum": ["NONE", "VINE_BOOM", "POP", "DING", "WHOOSH", "BRUH", "DRAMA_HIT", "GASP"], "description": "Comic sound effect trigger." },
+        "durationMs": { "type": "integer", "description": "Scene length in milliseconds." },
+        "localVoicePath": { "type": "string", "description": "Optional device-local path to generated WAV voiceover." },
+        "localBgPath": { "type": "string", "description": "Optional device-local path to AI-generated scene background." },
+        "voiceName": { "type": "string", "description": "Optional voice preset label." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "projectId", "orderIndex", "speakerName", "characterId", "dialogue", "emotion", "cameraAction", "bgKey", "sfxTag", "durationMs", "createdAt", "updatedAt"]
+    },
+    "CustomCharacter": {
+      "title": "CustomCharacter",
+      "description": "Reusable 2D cartoon character profile with optional local AI-generated artwork path.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Authenticated owner UID." },
+        "name": { "type": "string", "description": "Character display name." },
+        "stylePrompt": { "type": "string", "description": "Prompt describing the character look." },
+        "defaultEmotion": { "type": "string", "enum": ["HAPPY", "SHOCKED", "ANGRY", "DEADPAN", "CRYING", "LAUGHING", "SMUG", "EXPLAINING"], "description": "Default expression for the character." },
+        "hoodieColorHex": { "type": "string", "description": "Hex color for outfit accent." },
+        "skinColorHex": { "type": "string", "description": "Hex color for doodle skin tone." },
+        "hairStyle": { "type": "string", "enum": ["SPIKY", "CURLY", "BUN", "CAP", "GLASSES_NERD", "BALD_UNCLE", "PONYTAIL"], "description": "Procedural rig hair preset." },
+        "voicePreset": { "type": "string", "description": "Preferred AI TTS voice preset name." },
+        "localImagePath": { "type": "string", "description": "Optional device-local path to AI-generated character PNG." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written with FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "name", "stylePrompt", "defaultEmotion", "hoodieColorHex", "skinColorHex", "hairStyle", "voicePreset", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "User-owned animation projects."
+    },
+    "/users/{userId}/projects/{projectId}/scenes/{sceneId}": {
+      "schema": { "$ref": "#/entities/Scene" },
+      "description": "Ordered storyboard scenes belonging to a user's animation project."
+    },
+    "/users/{userId}/characters/{characterId}": {
+      "schema": { "$ref": "#/entities/CustomCharacter" },
+      "description": "User-owned reusable 2D cartoon characters."
+    }
+  }
+}
